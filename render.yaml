@@ -1,0 +1,49 @@
+# Render blueprint for the FastSpring Discord store bot demo (free web service).
+# Secrets and IDs are sync:false, so Render asks for them in the dashboard and
+# they are never stored in this repo.
+services:
+  - type: web
+    name: fastspring-discord-store-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    # Any 200 route works. The logo is served by the bot's own Express app.
+    healthCheckPath: /assets/eggblast-logo.png
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: LINK_TOKEN_SECRET
+        generateValue: true
+      # Public URL of this service, https://<service-name>.onrender.com
+      # Set it after the first deploy, then redeploy.
+      - key: SERVER_URL
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_VIP_ROLE_ID
+        sync: false
+      - key: DISCORD_CM_ROLE_ID
+        sync: false
+      - key: FS_API_USERNAME
+        sync: false
+      - key: FS_API_PASSWORD
+        sync: false
+      - key: FS_WEBHOOK_SECRET
+        sync: false
+      # Sessions API checkout path (account/storefront).
+      - key: FS_STOREFRONT_PATH
+        value: tariqh/embedded-discord-bot
+      # Must be set: tariqh is a test-mode store, so the SBL storefront is
+      # tariqh.test.onfastspring.com. Left blank, the bot would derive
+      # tariqh.onfastspring.com (the live domain) and the checkout would not load.
+      - key: FS_SBL_STOREFRONT
+        value: tariqh.test.onfastspring.com/embedded-discord-bot
+      - key: WEBSHOP_URL
+        sync: false
