@@ -33,8 +33,14 @@ file were added. Never put real values in this file or in git.
 - Products: DONE (six created in tariqh, no descriptions or images yet).
 - A second webhook endpoint (leave the existing one, `fastspring-api-dev.onrender.com/webhooks`,
   alone. It never reaches the bot, so bot orders will not DM confirmations without this):
-  URL `<SERVER_URL>/webhook`, event `order.completed`.
+  URL `<SERVER_URL>/webhook`. Subscribe it to: order.completed, order.failed,
+  subscription.charge.completed, subscription.charge.failed,
+  subscription.payment.overdue, subscription.canceled, subscription.deactivated,
+  return.created. Turn on "Enable Webhook Expansion" (and personal data) so account
+  and subscription details arrive; the bot also works from ids alone.
   Its HMAC SHA256 secret is FS_WEBHOOK_SECRET.
+- A private Discord channel for store alerts. Give the bot View Channel and Send
+  Messages in it and set its ID as DISCORD_ADMIN_CHANNEL_ID.
 
 ## 3. Render (free web service)
 1. Push this folder to its own GitHub repo, then New > Blueprint and pick the repo.

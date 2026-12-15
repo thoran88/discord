@@ -31,6 +31,9 @@ services:
         sync: false
       - key: DISCORD_CM_ROLE_ID
         sync: false
+      # Private channel for store event alerts (copy the channel ID).
+      - key: DISCORD_ADMIN_CHANNEL_ID
+        sync: false
       - key: FS_API_USERNAME
         sync: false
       - key: FS_API_PASSWORD

@@ -108,6 +108,7 @@ async function validateConfig() {
   // with a clear message instead of failing later in a confusing way.
   const requiredEnv = [
     'DISCORD_BOT_TOKEN', 'DISCORD_CLIENT_ID', 'DISCORD_GUILD_ID', 'DISCORD_CLIENT_SECRET',
+    'DISCORD_ADMIN_CHANNEL_ID',
     'FS_API_USERNAME', 'FS_API_PASSWORD', 'FS_WEBHOOK_SECRET',
     'FS_STOREFRONT_PATH', 'FS_SBL_STOREFRONT', 'SERVER_URL', 'LINK_TOKEN_SECRET',
     'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN',

@@ -1,17 +1,16 @@
 const { Router } = require('express');
 const crypto = require('crypto');
-const client = require('../../discord-client');
 const playerLinks = require('../../store/repository');
+const { handlers } = require('../../webhooks/handlers');
 
 const router = Router();
 
 /**
  * POST /webhook
  *
- * Receives FastSpring order events. Configure this URL in:
- *   FastSpring Dashboard → Integrations → Webhooks
- *
- * Events subscribed: order.completed (minimum)
+ * Receives FastSpring webhook events. Configure this URL in the FastSpring App
+ * (Developer Tools > Webhooks) and subscribe it to the event types listed in
+ * src/webhooks/handlers.js. Event types with no handler are logged and ignored.
  * HMAC secret: set FS_WEBHOOK_SECRET in your .env to match the dashboard value.
  */
 router.post('/', (req, res) => {
@@ -79,66 +78,15 @@ async function processEvent(event) {
   }
 
   try {
-    if (event.type === 'order.completed') {
-      await handleOrderCompleted(event.data);
+    const handler = handlers[event.type];
+    if (handler) {
+      await handler(event.data);
+    } else {
+      console.log(`[Webhook] No handler for ${event.type}, ignored.`);
     }
   } catch (err) {
     if (claimed) await playerLinks.releaseEvent(event.id).catch(() => {});
     throw err;
-  }
-}
-
-async function handleOrderCompleted(data) {
-  // FastSpring delivers the order as event.data directly, with fields at the
-  // top level. NOTE: `data.order` is the order id as a STRING (a duplicate of
-  // data.id), NOT a nested object — read everything off `data` itself.
-  const orderId = data?.id || data?.order;
-  const tags = data?.tags || {};
-  const { discordUserId, discordUsername } = tags;
-
-  console.log(`[Fulfillment] Order ${orderId} completed | Discord user: ${discordUsername} (${discordUserId})`);
-
-  // ─── PASSIVE IDENTITY LINK ───────────────────────────────────────────────
-  // A completed order proves the player controls BOTH identities: the Discord
-  // ID we tagged onto the checkout, and the FastSpring account that paid. So we
-  // persist the mapping here — a trusted, zero-friction link. The upsert is
-  // idempotent, which dovetails with the webhook idempotency requirement.
-  const fsAccountId = data?.account;
-  const email = data?.customer?.email;
-  if (discordUserId && fsAccountId) {
-    try {
-      await playerLinks.upsert({ discordUserId, fsAccountId, email, linkSource: 'purchase' });
-      console.log(`[Link] Linked Discord ${discordUserId} ↔ FastSpring account ${fsAccountId}`);
-    } catch (err) {
-      console.warn('[Link] Failed to persist identity link:', err.message);
-    }
-  }
-
-  // ─── GRANT ITEMS ─────────────────────────────────────────────────────────
-  // TODO: Call your game server's API here to grant the purchased item.
-  // Example:
-  //   const items = data?.items || [];
-  //   for (const item of items) {
-  //     await gameServerApi.grantItem(discordUserId, item.product, item.quantity);
-  //   }
-  // ─────────────────────────────────────────────────────────────────────────
-
-  // DM the player in Discord to confirm their purchase.
-  // We resolve the user *through the guild* (rather than client.users.fetch)
-  // so Discord can establish the mutual-guild link required to open a DM.
-  // Fetching a single member by ID uses the REST API and does not require the
-  // privileged GuildMembers intent.
-  if (discordUserId && client.isReady()) {
-    try {
-      const guild = await client.guilds.fetch(process.env.DISCORD_GUILD_ID);
-      const member = await guild.members.fetch(discordUserId);
-      await member.send(
-        `✅ **Purchase confirmed!** Your items from order \`${orderId}\` are being granted. Thanks for your purchase!`
-      );
-    } catch (err) {
-      // Non-fatal: the player may have DMs from server members disabled.
-      console.warn(`[Fulfillment] Could not DM player ${discordUserId}:`, err.message);
-    }
   }
 }
 
