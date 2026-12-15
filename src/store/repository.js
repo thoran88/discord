@@ -32,8 +32,25 @@ const kv = require('./kv');
 // within a short window, so a week is far more than enough.
 const EVENT_TTL_SECONDS = 7 * 24 * 60 * 60;
 
-function getByDiscordId(discordUserId) {
-  return kv.get(`link:${discordUserId}`);
+/**
+ * FastSpring sends an account as a bare id string, or as an object when webhook
+ * expansion is on. A link must always hold the plain id string: it is sent back
+ * to FastSpring as customer.accountId, which rejects an object with a 400.
+ * Applied on every read and write, so a record that was saved with an object
+ * (before this guard existed) heals itself instead of breaking checkout.
+ */
+function accountIdString(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  return value.id ?? value.account ?? null;
+}
+
+function normalize(record) {
+  return record ? { ...record, fsAccountId: accountIdString(record.fsAccountId) } : record;
+}
+
+async function getByDiscordId(discordUserId) {
+  return normalize(await kv.get(`link:${discordUserId}`));
 }
 
 /** Finds the link for a FastSpring account id, or null. */
@@ -50,6 +67,7 @@ async function getByAccountId(fsAccountId) {
 async function upsert({ discordUserId, fsAccountId, email, gamePlayerId, linkSource }) {
   const existing = await getByDiscordId(discordUserId);
   const now = new Date().toISOString();
+  fsAccountId = accountIdString(fsAccountId) ?? undefined;
 
   const record = existing
     ? {
