@@ -2,9 +2,10 @@ const { REST, Routes } = require('discord.js');
 const client = require('./discord-client');
 const storeCommand = require('./commands/store');
 const announceCommand = require('./commands/announce');
+const dropCommand = require('./commands/drop');
 
 // All slash command definitions registered with Discord.
-const commands = [storeCommand.data.toJSON(), announceCommand.data.toJSON()];
+const commands = [storeCommand.data.toJSON(), announceCommand.data.toJSON(), dropCommand.data.toJSON()];
 
 async function startBot() {
   client.once('ready', () => {
@@ -23,12 +24,24 @@ async function startBot() {
           await storeCommand.execute(interaction);
         } else if (interaction.commandName === 'announce') {
           await announceCommand.execute(interaction);
+        } else if (interaction.commandName === 'drop') {
+          await dropCommand.execute(interaction);
         }
         return;
       }
 
-      // /announce product autocomplete
-      if (interaction.isAutocomplete() && interaction.commandName === 'announce') {
+      // "Claim" buttons on public /drop announcements. Stateless (the customId
+      // carries what's needed), so they keep working across restarts.
+      if (interaction.isButton() && interaction.customId.startsWith(dropCommand.CLAIM_PREFIX)) {
+        await dropCommand.claim(interaction);
+        return;
+      }
+
+      // Product autocomplete for /announce and /drop
+      if (
+        interaction.isAutocomplete() &&
+        (interaction.commandName === 'announce' || interaction.commandName === 'drop')
+      ) {
         await announceCommand.autocomplete(interaction);
       }
     } catch (err) {

@@ -31,8 +31,10 @@ function serverBase() {
  * identity are encoded into a signed, expiring token — never as raw URL params.
  * Clicking it hits /checkout/:token, which builds the FastSpring session.
  */
-function buildBuyLink(productPath, discordUserId, discordUsername) {
-  const token = tokens.sign({ productPath, discordUserId, discordUsername }, 900);
+function buildBuyLink(productPath, discordUserId, discordUsername, couponCode) {
+  const payload = { productPath, discordUserId, discordUsername };
+  if (couponCode) payload.couponCode = couponCode; // applied to the session at checkout
+  const token = tokens.sign(payload, 900);
   return `${serverBase()}/checkout/${token}`;
 }
 

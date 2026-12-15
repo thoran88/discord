@@ -44,6 +44,7 @@ router.get('/:token', async (req, res) => {
   try {
     const { id: sessionId } = await createCheckout({
       productPath: claims.productPath,
+      couponCode: claims.couponCode || undefined,
       // Prefer the linked FastSpring account (returning buyer); otherwise use
       // the email captured via OAuth (first purchase).
       accountId: link.fsAccountId || undefined,
