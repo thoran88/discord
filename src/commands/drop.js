@@ -87,9 +87,9 @@ function couponId() {
   return `drop-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
 }
 
-/** Epoch ms -> "2026-12-20T10:00:00Z" (full UTC timestamp, no ambiguity). */
-function isoUtc(ms) {
-  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+/** Epoch ms -> "2026-12-20" (UTC calendar date). */
+function isoDate(ms) {
+  return new Date(ms).toISOString().slice(0, 10);
 }
 
 const unixSeconds = (ms) => Math.floor(ms / 1000);
@@ -101,7 +101,12 @@ async function createCoupon({ id, code, productPath, percent, endMs, uses }) {
     discount: { type: 'percent', percent },
     products: [productPath],
     codes: [code],
-    available: { end: isoUtc(endMs) },
+    // FastSpring keeps only the DATE of available.end (a timestamp comes back as
+    // "2026-12-15"), and a coupon ending today was rejected at checkout with
+    // ErrorCoupon. So give it a whole extra day of room: FastSpring's date is
+    // only a backstop. The exact cutoff is enforced here, in the claim button,
+    // using the endMs saved with the drop.
+    available: { end: isoDate(endMs + 24 * 60 * 60 * 1000) },
     reason: { en: `${percent}% off` },
     combine: false,
   };
