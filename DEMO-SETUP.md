@@ -44,9 +44,11 @@ file were added. Never put real values in this file or in git.
    requests `<SERVER_URL>/healthz` every 5 minutes.
 
 ## 4. Known limits (from the example's own docs)
-- Links are kept in `data/links.json`. Render's free disk is wiped on every restart
-  or redeploy, so players reconnect once afterwards. `src/store/repository.js` has two
-  functions, so a free Redis or Postgres can replace it later.
+- Links and processed webhook event ids are kept in Upstash Redis, so they survive
+  Render restarts and redeploys. Create a free database at console.upstash.com and set
+  UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in Render (the token is a secret,
+  never put it in the repo). Without them the bot refuses to start.
+- Webhook events are claimed by id before handling, so a redelivered event is skipped.
 - After a purchase the bot only sends a confirmation DM. Item fulfilment is a TODO in
   the example.
 - Store name, featured products and VIP products live in `src/config.js`. The bot

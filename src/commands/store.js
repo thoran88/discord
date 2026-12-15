@@ -111,7 +111,13 @@ async function execute(interaction) {
   // (captured once via Discord OAuth) or a FastSpring account id (linked after
   // their first purchase). The Sessions API needs one of these, so buy buttons
   // only go live once connected; until then they get a one-time connect step.
-  const link = playerLinks.getByDiscordId(discordUserId);
+  let link;
+  try {
+    link = await playerLinks.getByDiscordId(discordUserId);
+  } catch (err) {
+    console.error('[/store] Link lookup failed:', err.message);
+    return interaction.editReply({ content: '⚠️ The store is temporarily unavailable. Please try again.' });
+  }
   const connected = Boolean(link && (link.email || link.fsAccountId));
   const ctx = { connected, discordUserId, discordUsername };
 

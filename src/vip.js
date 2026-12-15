@@ -33,7 +33,7 @@ async function checkVip(interaction) {
   //     and you need to gate on a specific one, check the subscription's product
   //     path instead of "has any active subscription."
   let viaSubscription = false;
-  const link = playerLinks.getByDiscordId(interaction.user.id);
+  const link = await playerLinks.getByDiscordId(interaction.user.id);
   if (link?.fsAccountId) {
     try {
       viaSubscription = await accounts.hasActiveSubscription(link.fsAccountId);

@@ -50,7 +50,7 @@ router.get('/discord/callback', async (req, res) => {
       return res.status(400).send(page('No email shared', "Discord didn't share an email for your account. Verify your Discord email, then try again from /store."));
     }
 
-    playerLinks.upsert({ discordUserId: user.id, email: user.email, linkSource: 'oauth' });
+    await playerLinks.upsert({ discordUserId: user.id, email: user.email, linkSource: 'oauth' });
     console.log(`[OAuth] Linked Discord ${user.id} ↔ ${maskEmail(user.email)} via OAuth`);
 
     return res.send(page("You're connected!", 'Head back to Discord and run <b>/store</b> — your purchases are ready to go. You can close this tab.'));

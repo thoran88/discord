@@ -110,6 +110,7 @@ async function validateConfig() {
     'DISCORD_BOT_TOKEN', 'DISCORD_CLIENT_ID', 'DISCORD_GUILD_ID', 'DISCORD_CLIENT_SECRET',
     'FS_API_USERNAME', 'FS_API_PASSWORD', 'FS_WEBHOOK_SECRET',
     'FS_STOREFRONT_PATH', 'FS_SBL_STOREFRONT', 'SERVER_URL', 'LINK_TOKEN_SECRET',
+    'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN',
   ];
   for (const name of requiredEnv) {
     if (!process.env[name]) problems.push(`env var ${name} is not set`);

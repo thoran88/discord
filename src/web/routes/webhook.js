@@ -55,21 +55,36 @@ function verifySignature(rawBody, signature) {
 /**
  * Dispatch a single FastSpring event.
  *
- * IMPORTANT — Idempotency:
- * FastSpring may deliver the same event more than once (network retries, etc.).
- * Before granting items or crediting accounts, check whether you've already
- * processed this event.id. In production, store processed IDs in a database
- * and skip duplicates. The stub below logs a reminder.
+ * Idempotency: FastSpring may deliver the same event more than once (network
+ * retries, etc.), so each event id is claimed in the database first and repeats
+ * are skipped. Two deliberate choices:
+ *   - If the database can't be reached we still process the event. A possible
+ *     duplicate is better than a missed purchase.
+ *   - If processing throws, the claim is released so a redelivery can retry.
  */
 async function processEvent(event) {
   console.log(`[Webhook] Event received | type: ${event.type} | id: ${event.id}`);
 
-  // TODO (production): check your database for event.id before proceeding.
-  // if (await db.events.exists(event.id)) return;
-  // await db.events.markProcessed(event.id);
+  let claimed = false;
+  if (event.id) {
+    try {
+      claimed = await playerLinks.claimEvent(event.id);
+      if (!claimed) {
+        console.log(`[Webhook] Duplicate event ${event.id} skipped.`);
+        return;
+      }
+    } catch (err) {
+      console.warn(`[Webhook] Duplicate check failed, processing anyway: ${err.message}`);
+    }
+  }
 
-  if (event.type === 'order.completed') {
-    await handleOrderCompleted(event.data);
+  try {
+    if (event.type === 'order.completed') {
+      await handleOrderCompleted(event.data);
+    }
+  } catch (err) {
+    if (claimed) await playerLinks.releaseEvent(event.id).catch(() => {});
+    throw err;
   }
 }
 
@@ -92,7 +107,7 @@ async function handleOrderCompleted(data) {
   const email = data?.customer?.email;
   if (discordUserId && fsAccountId) {
     try {
-      playerLinks.upsert({ discordUserId, fsAccountId, email, linkSource: 'purchase' });
+      await playerLinks.upsert({ discordUserId, fsAccountId, email, linkSource: 'purchase' });
       console.log(`[Link] Linked Discord ${discordUserId} ↔ FastSpring account ${fsAccountId}`);
     } catch (err) {
       console.warn('[Link] Failed to persist identity link:', err.message);

@@ -29,7 +29,13 @@ router.get('/:token', async (req, res) => {
     return res.status(400).send('This buy link is invalid or has expired. Run /store in Discord again.');
   }
 
-  const link = playerLinks.getByDiscordId(claims.discordUserId);
+  let link;
+  try {
+    link = await playerLinks.getByDiscordId(claims.discordUserId);
+  } catch (err) {
+    console.error('[Checkout] Link lookup failed:', err.message);
+    return res.status(502).send("We couldn't open checkout right now. Please try again from /store in a moment.");
+  }
   if (!link || (!link.email && !link.fsAccountId)) {
     // Buttons only point here once a player is connected; guard anyway.
     return res.status(409).send('Your account isn\'t connected yet. Run /store in Discord and choose "Connect account".');

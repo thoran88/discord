@@ -37,6 +37,11 @@ services:
         sync: false
       - key: FS_WEBHOOK_SECRET
         sync: false
+      # Upstash Redis (free) for player links and processed webhook events.
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
       # Sessions API checkout path (account/storefront).
       - key: FS_STOREFRONT_PATH
         value: tariqh/embedded-discord-bot
