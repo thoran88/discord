@@ -1,4 +1,4 @@
-# Eggblast Arena — Discord Web Shop Bot
+# Discord Web Shop Bot
 
 A Discord bot that brings your **FastSpring** web shop into your game's Discord
 server. Players run `/store` to see featured products (pulled live from
@@ -121,7 +121,7 @@ src/
 ├── discord-oauth.js         one-time Discord OAuth (identify + email)
 ├── tokens.js                HMAC-signed, expiring tokens for buy/connect links
 ├── bot.js                   registers commands, routes interactions
-├── presentation.js          branding, featured list, VIP list (edit this to reshape the shop)
+├── config.js                store name, featured list, VIP list (edit this to reshape the shop)
 ├── roles.js                 hasRole() helper
 ├── vip.js                   checkVip() — role OR active subscription
 ├── commands/
@@ -190,10 +190,11 @@ cp .env.example .env
    (e.g. `mystore.test/embedded-store`) — used for
    `POST /v2/checkouts/{FS_STOREFRONT_PATH}/sessions`. It must be an
    **embedded**-type storefront whose allowed domains include your `SERVER_URL`.
-   `FS_SBL_STOREFRONT` (`<account>.onfastspring.com/<storefront>`) is optional;
-   it's derived from the path if blank.
-3. **Web shop URL**: set `WEBSHOP_URL` to your public web shop. It's used only for
-   the "Browse the full web shop" button and `/announce` product links.
+   `FS_SBL_STOREFRONT` (`<account>.onfastspring.com/<storefront>`, or
+   `<account>.test.onfastspring.com/<storefront>` for a test store) is required.
+3. **Web shop URL** (optional): set `WEBSHOP_URL` to your public web shop. It's used
+   only for the "Browse the full web shop" button and `/announce` product links.
+   Leave it blank and the button is hidden and `/announce` points people at `/store`.
 4. **Link signing secret**: set `LINK_TOKEN_SECRET` to a long random string:
    ```bash
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
@@ -245,7 +246,7 @@ function isCommunityManager(interaction) {
 
 ### 6. Choose what the shop shows
 
-Edit `src/presentation.js` — no other code changes needed:
+Edit `src/config.js` — no other code changes needed:
 
 ```js
 // Featured products (everyone). Array order = display order.
@@ -259,7 +260,7 @@ const VIP_UPSELL_PRODUCT = 'battle-pass';
 ```
 
 Branding (title, tagline, color, and the `assets/` hero + logo images) also lives
-in `presentation.js` under `STORE_BRANDING`.
+in `config.js` under `STORE`.
 
 ### 7. Run
 
@@ -359,7 +360,8 @@ Public announcements use an identity-free product link (no single buyer to tag):
 ```js
 // src/fastspring/session.js
 function featureUrl(productPath) {
-  const base = process.env.WEBSHOP_URL || DEFAULT_WEBSHOP_URL;
+  const base = process.env.WEBSHOP_URL;
+  if (!base) return null; // no web shop configured: callers leave the button out
   const sep = base.includes('?') ? '&' : '?';
   return `${base}${sep}prod=${encodeURIComponent(productPath)}`;
 }
@@ -497,7 +499,7 @@ and your security requirements, including:
   `data.customer.email` (top level), not `data.order.*` (that's the order id).
 - **`/store` hangs on "thinking"** — usually the Components-V2 40-component limit;
   reduce featured/VIP items or dividers.
-- **A featured product doesn't appear** — confirm the path in `presentation.js`
+- **A featured product doesn't appear** — confirm the path in `config.js`
   matches the FastSpring product path exactly and the product is published under
   the configured API credentials.
 

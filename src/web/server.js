@@ -21,7 +21,10 @@ function startServer() {
 
   app.use('/webhook', webhookRouter);
 
-  // Public branding assets (the Eggblast logo shown on the /checkout page).
+  // Health check for the host and uptime monitors. No data, no auth.
+  app.get('/healthz', (_req, res) => res.status(200).send('ok'));
+
+  // Public branding assets (the optional logo shown on the /checkout page).
   app.use('/assets', express.static(path.join(__dirname, '..', '..', 'assets')));
 
   // Discord OAuth (one-time account connect) and the per-buy session redirect.

@@ -17,7 +17,7 @@ const {
 } = require('discord.js');
 const { fetchProducts, fetchAllProductPaths } = require('../fastspring/catalog');
 const { featureUrl, browseUrl } = require('../fastspring/session');
-const { STORE_BRANDING, FALLBACK_BLURB } = require('../presentation');
+const { STORE } = require('../config');
 const { hasRole } = require('../roles');
 
 const ASSETS_DIR = path.join(__dirname, '..', '..', 'assets');
@@ -83,10 +83,10 @@ async function execute(interaction) {
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-  const title = interaction.options.getString('title') || `📢 ${STORE_BRANDING.name}`;
+  const title = interaction.options.getString('title') || `📢 ${STORE.name}`;
   const message =
     interaction.options.getString('message') ||
-    'The web shop is open — grab the latest gear below!';
+    'New in the store — see below!';
   const ping = interaction.options.getBoolean('ping') || false;
 
   // Collect chosen product paths (dedupe, preserve order), then fetch live detail.
@@ -94,13 +94,13 @@ async function execute(interaction) {
   const products = wanted.length ? await fetchProducts(wanted).catch(() => []) : [];
 
   const browse = browseUrl();
-  const logo = new AttachmentBuilder(path.join(ASSETS_DIR, STORE_BRANDING.logoFile), { name: 'logo.png' });
-  const files = [logo]; // logo is the fallback thumbnail for products with no art
+  const files = [];
 
-  // Banner: use the CM's uploaded image if provided, else the default hero.
+  // Banner: the CM's uploaded image if provided, else the configured hero if
+  // there is one, else no banner.
   // We re-upload the custom image onto our own message (rather than linking the
   // uploaded attachment's URL, which is signed and expires) so it stays visible.
-  let bannerUrl = 'attachment://hero.png';
+  let bannerUrl = null;
   const custom = interaction.options.getAttachment('image');
   if (custom && (custom.contentType || '').startsWith('image/')) {
     try {
@@ -109,20 +109,22 @@ async function execute(interaction) {
       files.push(new AttachmentBuilder(Buffer.from(await res.arrayBuffer()), { name: 'banner.png' }));
       bannerUrl = 'attachment://banner.png';
     } catch (err) {
-      console.warn('[/announce] Custom image failed, using default banner:', err.message);
+      console.warn('[/announce] Custom image failed:', err.message);
     }
   }
-  if (bannerUrl === 'attachment://hero.png') {
-    files.push(new AttachmentBuilder(path.join(ASSETS_DIR, STORE_BRANDING.heroFile), { name: 'hero.png' }));
+  if (!bannerUrl && STORE.heroFile) {
+    files.push(new AttachmentBuilder(path.join(ASSETS_DIR, STORE.heroFile), { name: 'hero.png' }));
+    bannerUrl = 'attachment://hero.png';
   }
 
-  const container = new ContainerBuilder()
-    .setAccentColor(STORE_BRANDING.color)
-    .addMediaGalleryComponents(
-      new MediaGalleryBuilder().addItems(
-        new MediaGalleryItemBuilder().setURL(bannerUrl).setDescription(STORE_BRANDING.name)
-      )
-    )
+  const container = new ContainerBuilder();
+  if (STORE.color !== null) container.setAccentColor(STORE.color);
+  if (bannerUrl) {
+    container.addMediaGalleryComponents(
+      new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(bannerUrl).setDescription(STORE.name))
+    );
+  }
+  container
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         // Components V2 can't use the message `content` field, so the @everyone
@@ -130,39 +132,41 @@ async function execute(interaction) {
         // as allowedMentions permits it on the send call.
         `${ping ? '@everyone\n\n' : ''}# ${title}\n${message}`
       )
-    )
-    // Masked markdown links don't render inside Components V2 text, so the
-    // "browse" action is a real link button.
-    .addActionRowComponents(
+    );
+  // Masked markdown links don't render inside Components V2 text, so the
+  // "browse" action is a real link button. With no web shop configured there is
+  // nothing to link to: point people at /store, where buying works.
+  if (browse) {
+    container.addActionRowComponents(
       new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setLabel('Browse the Full Web Shop')
-          .setEmoji('🛒')
-          .setURL(browse)
-          .setStyle(ButtonStyle.Link)
+        new ButtonBuilder().setLabel('Browse the Full Web Shop').setEmoji('🛒').setURL(browse).setStyle(ButtonStyle.Link)
       )
     );
+  } else {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent('Run **/store** to browse and buy.'));
+  }
 
   // One card + buy button per featured product (public link — no per-user tag).
   products.forEach((item) => {
     container.addSeparatorComponents(new SeparatorBuilder());
-    const section = new SectionBuilder()
-      .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          `### ${item.displayName}\n${item.description || FALLBACK_BLURB}\n**${item.price}**`
+    const text = [`### ${item.displayName}`, item.description, `**${item.price}**`].filter(Boolean).join('\n');
+    if (item.imageUrl) {
+      container.addSectionComponents(
+        new SectionBuilder()
+          .addTextDisplayComponents(new TextDisplayBuilder().setContent(text))
+          .setThumbnailAccessory(new ThumbnailBuilder().setURL(item.imageUrl))
+      );
+    } else {
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
+    }
+    const link = featureUrl(item.path);
+    if (link) {
+      container.addActionRowComponents(
+        new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setLabel(`Get ${item.displayName} — ${item.price}`).setEmoji('🛒').setURL(link).setStyle(ButtonStyle.Link)
         )
-      )
-      .setThumbnailAccessory(new ThumbnailBuilder().setURL(item.imageUrl || 'attachment://logo.png'));
-    container.addSectionComponents(section);
-    container.addActionRowComponents(
-      new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setLabel(`Get ${item.displayName} — ${item.price}`)
-          .setEmoji('🛒')
-          .setURL(featureUrl(item.path))
-          .setStyle(ButtonStyle.Link)
-      )
-    );
+      );
+    }
   });
 
   try {

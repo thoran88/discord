@@ -19,7 +19,7 @@ file were added. Never put real values in this file or in git.
    for the Community Manager role only.
 
 ## 2. FastSpring, tariqh store (each item is a store change, confirm first)
-- Products with these paths must exist, or edit `src/presentation.js`:
+- Products with these paths must exist, or edit `src/config.js`:
   `100-coins`, `battle-pass` (subscription), `venomtail-egg`, `lavablast-egg`,
   and for VIP: `500-coins`, `mega-pack`.
 - Embedded storefront: DONE, `tariqh.test.onfastspring.com/embedded-discord-bot`.
@@ -41,7 +41,7 @@ file were added. Never put real values in this file or in git.
 2. Fill the sync:false values in the dashboard. LINK_TOKEN_SECRET is generated.
 3. After the first deploy, set SERVER_URL to the service URL and redeploy.
 4. Free services sleep without traffic. Add a free uptime monitor (UptimeRobot) that
-   requests `<SERVER_URL>/assets/eggblast-logo.png` every 5 minutes.
+   requests `<SERVER_URL>/healthz` every 5 minutes.
 
 ## 4. Known limits (from the example's own docs)
 - Links are kept in `data/links.json`. Render's free disk is wiped on every restart
@@ -49,8 +49,9 @@ file were added. Never put real values in this file or in git.
   functions, so a free Redis or Postgres can replace it later.
 - After a purchase the bot only sends a confirmation DM. Item fulfilment is a TODO in
   the example.
-- Branding is "Eggblast Arena". Edit `src/presentation.js` and
-  `src/web/routes/checkout.js` to change it.
+- Store name, featured products and VIP products live in `src/config.js`. The bot
+  checks them against the live catalog and the required env vars at startup and
+  refuses to start if something is missing. There are no example defaults.
 
 ## 5. Test
 1. In the demo server run `/store`, choose Connect account (Discord OAuth).

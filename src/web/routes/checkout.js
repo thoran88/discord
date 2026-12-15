@@ -2,6 +2,7 @@ const { Router } = require('express');
 const tokens = require('../../tokens');
 const playerLinks = require('../../store/repository');
 const { createCheckout } = require('../../fastspring/sessions');
+const { STORE } = require('../../config');
 
 const router = Router();
 
@@ -55,16 +56,23 @@ router.get('/:token', async (req, res) => {
 });
 
 /**
- * The SBL `data-storefront` value: "<account>.onfastspring.com/<path>".
- * Prefer an explicit FS_SBL_STOREFRONT; otherwise derive it from
- * FS_STOREFRONT_PATH ("<account>/<path>") used for the Sessions API.
+ * The SBL `data-storefront` value: "<account>.onfastspring.com/<path>" (or
+ * "<account>.test.onfastspring.com/<path>" for a test-mode store). Required, and
+ * checked at startup (see validateConfig), so there is no derived default that
+ * could silently point at the wrong domain.
  */
 function sblStorefront() {
-  if (process.env.FS_SBL_STOREFRONT) return process.env.FS_SBL_STOREFRONT;
-  const p = process.env.FS_STOREFRONT_PATH || '';
-  const slash = p.indexOf('/');
-  if (slash === -1) return p;
-  return `${p.slice(0, slash)}.onfastspring.com/${p.slice(slash + 1)}`;
+  return process.env.FS_SBL_STOREFRONT;
+}
+
+/** Minimal HTML escaping for values interpolated into the page. */
+function esc(v) {
+  return String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** Deep link to the Discord server the bot runs in. */
+function discordServerUrl() {
+  return `https://discord.com/channels/${process.env.DISCORD_GUILD_ID}`;
 }
 
 /**
@@ -82,7 +90,7 @@ function embeddedCheckoutPage(storefront, sessionId) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Complete your purchase — Eggblast Arena</title>
+  <title>Complete your purchase — ${esc(STORE.name)}</title>
   <script
     id="fsc-api"
     src="https://sbl.onfastspring.com/sbl/1.0.9/fastspring-builder.min.js"
@@ -108,17 +116,14 @@ function embeddedCheckoutPage(storefront, sessionId) {
     .next-btn{display:block;padding:13px 16px;border-radius:8px;font-weight:700;font-size:1rem;
       text-decoration:none;color:#fff;text-align:center}
     .next-btn.discord{background:#5865f2}
-    .next-btn.game{background:var(--accent)}
   </style>
 </head>
 <body>
   <div class="wrap">
-    <img class="logo" src="/assets/eggblast-logo.png" alt="Eggblast Arena" />
-    <!-- Illustrative only: these links don't go anywhere yet. In production,
-         point them at your Discord server invite and your game's deep link. -->
+    ${STORE.logoFile ? `<img class="logo" src="/assets/${esc(STORE.logoFile)}" alt="${esc(STORE.name)}" />` : ''}
+    <!-- Shown after the order completes. Opens the Discord server. -->
     <div id="next">
-      <a class="next-btn discord" href="#" role="button">Return to Discord</a>
-      <a class="next-btn game" href="#" role="button">Open Eggblast Arena</a>
+      <a class="next-btn discord" href="${esc(discordServerUrl())}" role="button">Return to Discord</a>
     </div>
     <div id="fsc-embedded-checkout-container"></div>
     <p id="msg">Loading your checkout…</p>

@@ -8,8 +8,8 @@ services:
     plan: free
     buildCommand: npm install
     startCommand: npm start
-    # Any 200 route works. The logo is served by the bot's own Express app.
-    healthCheckPath: /assets/eggblast-logo.png
+    # The bot's own health route. Any 200 route would work.
+    healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
         value: "20"
@@ -45,5 +45,7 @@ services:
       # tariqh.onfastspring.com (the live domain) and the checkout would not load.
       - key: FS_SBL_STOREFRONT
         value: tariqh.test.onfastspring.com/embedded-discord-bot
+      # Optional. Public web storefront for the Browse button and /announce links.
+      # Leave empty to hide the button.
       - key: WEBSHOP_URL
         sync: false

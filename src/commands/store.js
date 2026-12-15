@@ -16,12 +16,7 @@ const {
 } = require('discord.js');
 const { fetchCatalog, fetchProducts } = require('../fastspring/catalog');
 const { buildBuyLink, buildConnectLink, browseUrl } = require('../fastspring/session');
-const {
-  STORE_BRANDING,
-  VIP_PRODUCTS,
-  VIP_UPSELL_PRODUCT,
-  FALLBACK_BLURB,
-} = require('../presentation');
+const { STORE, VIP_PRODUCTS, VIP_UPSELL_PRODUCT } = require('../config');
 const { checkVip } = require('../vip');
 const playerLinks = require('../store/repository');
 
@@ -58,16 +53,22 @@ function buyButton(item, ctx) {
     : linkButton(`Connect to buy ${item.displayName}`, buildConnectLink(ctx.discordUserId), '🔒');
 }
 
-/** Appends a product card (section + image) and its own buy/connect button. */
+/**
+ * Appends a product card and its own buy/connect button. Everything shown comes
+ * from the FastSpring product: a product with no image renders as plain text
+ * (a section needs a thumbnail), and one with no description just omits the line.
+ */
 function appendProduct(container, item, ctx) {
-  const section = new SectionBuilder()
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `### ${item.displayName}\n${item.description || FALLBACK_BLURB}\n**${item.price}**`
-      )
-    )
-    .setThumbnailAccessory(new ThumbnailBuilder().setURL(item.imageUrl || 'attachment://logo.png'));
-  container.addSectionComponents(section);
+  const text = [`### ${item.displayName}`, item.description, `**${item.price}**`].filter(Boolean).join('\n');
+  if (item.imageUrl) {
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(text))
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(item.imageUrl))
+    );
+  } else {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
+  }
   container.addActionRowComponents(new ActionRowBuilder().addComponents(buyButton(item, ctx)));
 }
 
@@ -114,27 +115,31 @@ async function execute(interaction) {
   const connected = Boolean(link && (link.email || link.fsAccountId));
   const ctx = { connected, discordUserId, discordUsername };
 
+  // Header: optional hero banner, store name (+ tagline), optional Browse button.
+  // Each optional piece is left out when it isn't configured.
   const browse = browseUrl();
-  const hero = new AttachmentBuilder(path.join(ASSETS_DIR, STORE_BRANDING.heroFile), { name: 'hero.png' });
-  const logo = new AttachmentBuilder(path.join(ASSETS_DIR, STORE_BRANDING.logoFile), { name: 'logo.png' });
+  const files = [];
+  const headerText = [`# ${STORE.name}`, STORE.tagline].filter(Boolean).join('\n');
 
-  const headerText =
-    `# ${STORE_BRANDING.name}\n` +
-    `${STORE_BRANDING.tagline}`;
-
-  const container = new ContainerBuilder()
-    .setAccentColor(STORE_BRANDING.color)
-    .addMediaGalleryComponents(
+  const container = new ContainerBuilder();
+  if (STORE.color !== null) container.setAccentColor(STORE.color);
+  if (STORE.heroFile) {
+    files.push(new AttachmentBuilder(path.join(ASSETS_DIR, STORE.heroFile), { name: 'hero.png' }));
+    container.addMediaGalleryComponents(
       new MediaGalleryBuilder().addItems(
-        new MediaGalleryItemBuilder().setURL('attachment://hero.png').setDescription('Eggblast Arena')
+        new MediaGalleryItemBuilder().setURL('attachment://hero.png').setDescription(STORE.name)
       )
-    )
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText))
-    .addActionRowComponents(
+    );
+  }
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText));
+  if (browse) {
+    container.addActionRowComponents(
       new ActionRowBuilder().addComponents(linkButton('Browse the Full Web Shop', browse))
-    )
-    .addSeparatorComponents(new SeparatorBuilder()); // divider under the header
-  // container + gallery + text + row + button + separator
+    );
+  }
+  container.addSeparatorComponents(new SeparatorBuilder()); // divider under the header
+  // Counted as if every optional piece is present (container + gallery + text +
+  // row + button + separator), so the 40-component cap is never exceeded.
   let used = 6;
 
   // One-time connect prompt for players we can't yet identify to FastSpring.
@@ -216,7 +221,7 @@ async function execute(interaction) {
 
   await interaction.editReply({
     components: [container],
-    files: [hero, logo],
+    files,
     flags: MessageFlags.IsComponentsV2,
   });
 }

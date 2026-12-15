@@ -19,11 +19,11 @@
  */
 const tokens = require('../tokens');
 
-const DEFAULT_WEBSHOP_URL = 'https://eggblast.fastspringexamples.com/';
-
 /** Public base URL of THIS bot's server (the tunnel URL in dev). */
 function serverBase() {
-  return (process.env.SERVER_URL || 'http://localhost:3000').replace(/\/$/, '');
+  // Required (checked at startup). No localhost default: a missing value used to
+  // produce Connect links that pointed at the buyer's own machine.
+  return process.env.SERVER_URL.replace(/\/$/, '');
 }
 
 /**
@@ -45,17 +45,22 @@ function buildConnectLink(discordUserId) {
   return `${serverBase()}/auth/discord?state=${encodeURIComponent(state)}`;
 }
 
-/** The public web shop base URL — for a "browse the whole store" button. */
+/**
+ * The public web shop base URL — for a "browse the whole store" button.
+ * Returns null when WEBSHOP_URL is not set; callers then leave the button out.
+ */
 function browseUrl() {
-  return process.env.WEBSHOP_URL || DEFAULT_WEBSHOP_URL;
+  return process.env.WEBSHOP_URL || null;
 }
 
 /**
  * A product deep link WITHOUT a buyer identity — for /announce (posted to the
  * whole server). Pre-selects the product; the buyer identifies at the web shop.
+ * Returns null when WEBSHOP_URL is not set; callers then leave the button out.
  */
 function featureUrl(productPath) {
-  const base = process.env.WEBSHOP_URL || DEFAULT_WEBSHOP_URL;
+  const base = process.env.WEBSHOP_URL;
+  if (!base) return null;
   const sep = base.includes('?') ? '&' : '?';
   return `${base}${sep}prod=${encodeURIComponent(productPath)}`;
 }

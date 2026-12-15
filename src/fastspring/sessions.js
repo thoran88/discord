@@ -34,11 +34,10 @@ async function createCheckout({ productPath, quantity = 1, tags = {}, accountId,
   if (accountId) {
     customer.accountId = accountId;
   } else if (contact?.email) {
-    customer.billToContact = {
-      email: contact.email,
-      firstName: contact.firstName || 'Player',
-      lastName: contact.lastName || 'One',
-    };
+    // Only send what we actually know. No invented placeholder name.
+    customer.billToContact = { email: contact.email };
+    if (contact.firstName) customer.billToContact.firstName = contact.firstName;
+    if (contact.lastName) customer.billToContact.lastName = contact.lastName;
   } else {
     throw new Error(
       'createCheckout needs an accountId or contact.email — FastSpring requires a purchaser.'

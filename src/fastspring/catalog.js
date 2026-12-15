@@ -1,11 +1,11 @@
 const fsApi = require('./api');
-const { FEATURED_PRODUCTS } = require('../presentation');
+const { FEATURED_PRODUCTS } = require('../config');
 
 /**
  * Fetches the curated set of featured products from FastSpring.
  *
  * This fork highlights a hand-picked list (see FEATURED_PRODUCTS in
- * presentation.js) rather than the whole catalog, so we skip `GET /products`
+ * config.js) rather than the whole catalog, so we skip `GET /products`
  * and fetch each featured product's detail directly:
  *   GET /products/{path}   → full product detail per item (parallel)
  *
@@ -93,4 +93,44 @@ async function fetchAllProductPaths() {
   return data.products || [];
 }
 
-module.exports = { fetchCatalog, fetchProducts, fetchAllProductPaths };
+/**
+ * Startup check: every product path in src/config.js must exist in the live
+ * catalog. Throws one error listing everything missing, so a typo or an
+ * unpublished product stops the bot at boot instead of silently vanishing from
+ * /store later.
+ */
+async function validateConfig() {
+  const { STORE, FEATURED_PRODUCTS, VIP_PRODUCTS, VIP_UPSELL_PRODUCT } = require('../config');
+  const problems = [];
+  if (!STORE.name) problems.push('STORE.name is empty');
+
+  // Required env vars. No example defaults: a missing value stops the bot here
+  // with a clear message instead of failing later in a confusing way.
+  const requiredEnv = [
+    'DISCORD_BOT_TOKEN', 'DISCORD_CLIENT_ID', 'DISCORD_GUILD_ID', 'DISCORD_CLIENT_SECRET',
+    'FS_API_USERNAME', 'FS_API_PASSWORD', 'FS_WEBHOOK_SECRET',
+    'FS_STOREFRONT_PATH', 'FS_SBL_STOREFRONT', 'SERVER_URL', 'LINK_TOKEN_SECRET',
+  ];
+  for (const name of requiredEnv) {
+    if (!process.env[name]) problems.push(`env var ${name} is not set`);
+  }
+  if (process.env.SERVER_URL && /localhost|127\.0\.0\.1/.test(process.env.SERVER_URL) && process.env.RENDER) {
+    problems.push('SERVER_URL points at localhost but this is running on Render');
+  }
+  // Without credentials we can't read the catalog, so report what we have so far.
+  if (problems.length) {
+    throw new Error(`Invalid configuration:\n - ${problems.join('\n - ')}`);
+  }
+
+  const wanted = [...new Set([...FEATURED_PRODUCTS, ...VIP_PRODUCTS, VIP_UPSELL_PRODUCT].filter(Boolean))];
+  const live = new Set(await fetchAllProductPaths());
+  for (const path of wanted) {
+    if (!live.has(path)) problems.push(`product "${path}" is not in the FastSpring catalog`);
+  }
+
+  if (problems.length) {
+    throw new Error(`Invalid store config (src/config.js):\n - ${problems.join('\n - ')}`);
+  }
+}
+
+module.exports = { fetchCatalog, fetchProducts, fetchAllProductPaths, validateConfig };
